@@ -254,8 +254,13 @@ render_heart_rate :: proc(container: rl.Rectangle, state: ^State) {
     height = container.height,
   }
 
-  //TODO(evgheni): we need a way to pass font_size to text rendering function
-  font_size := animate_pulsing(state.hr_beat_animation)
+  icon_size := animate_pulsing(state.hr_beat_animation)
+
+  //TODO(evgheni): need a way to draw in the middle in a more raw way
+  hr_icon: cstring = "♥"
+  hr_icon_position := rl.Vector2{ hr_container.x, hr_container.y }
+  rl.DrawTextEx(state.font, hr_icon, hr_icon_position, icon_size, 0, CGA_PALETTE[5])
+
   hr_text := fmt.tprintf("%d", heart_rate)
   render_text_in_middle(hr_container, state, hr_text, FontScale.Big, CGA_PALETTE[14])
 }
@@ -474,7 +479,7 @@ render_live_session :: proc(container: Rect, state: ^State) {
   info_section_height := slot.height
 
   info_slot := inset(slot, CONTAINER_PADDING, CONTAINER_PADDING)
-  total_slot, info_rest := cut_ratio_left(info_slot, 0.5)
+  total_slot, info_rest := cut_ratio_left(info_slot, 0.7)
   render_total(total_slot, state)
   render_heart_rate(info_rest, state)
 
@@ -552,6 +557,7 @@ main :: proc() {
   for r in 0x2500..=0x257F do append(&codepoints, rune(r)) // box drawing
   for r in 0x2580..=0x259F do append(&codepoints, rune(r)) // blocks ░▒▓█
   append(&codepoints, rune(0x2261)) // ≡
+  append(&codepoints, rune(0x2665)) // ♥
   // plus 0x2190..0x2195 arrows, 0x00B0, 0x263A..., as needed
 
   font := rl.LoadFontFromMemory(".ttf", raw_data(FONT_DATA), i32(len(FONT_DATA)),
