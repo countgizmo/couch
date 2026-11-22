@@ -157,8 +157,6 @@ Winsize :: struct {
 
 ramp := [?]u8{'.', ',', '-', '~', ':', ';', '=', '!', '*', '#', '$', '@'}
 
-
-
 render_terminal_frame :: proc (sb: ^strings.Builder, imageBuffer: rawptr, winsize: Winsize) {
   imageWidth := CVPixelBufferGetWidth(imageBuffer)
   imageHeight := CVPixelBufferGetHeight(imageBuffer)

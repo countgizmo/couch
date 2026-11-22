@@ -8,6 +8,7 @@ import "core:os"
 import "core:math"
 import "core:c"
 import rl "vendor:raylib"
+import "model"
 
 Animation :: struct {
   elapsed: f32,
@@ -53,18 +54,10 @@ Menu :: struct {
   size_normal: rl.Vector2,
 }
 
-Exercise :: struct {
-  id: i64,
-  name: string,
-  position: i64,
-}
-
-Workout :: struct {
-  id: i64,
-  name: string,
-  duration: i64,
-  exercises: [dynamic]Exercise,
-}
+Exercise :: model.Exercise
+Workout  :: model.Workout
+Session  :: model.Session
+Set      :: model.Set
 
 delete_exercises :: proc(state: ^State) {
   for e in state.exercises {
@@ -112,18 +105,6 @@ State :: struct {
   selected_workout_index: int,
   selected_active_session_entry: int,
   active_session: Session,
-}
-
-Session :: struct {
-  sets: [dynamic]Set,
-  totals: [dynamic]i32,
-  workout: ^Workout,
-}
-
-Set :: struct {
-  reps: i32,
-  exercise: ^Exercise,
-  t: time.Time,
 }
 
 BarView :: struct {
