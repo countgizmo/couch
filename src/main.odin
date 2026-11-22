@@ -139,66 +139,6 @@ get_column_width :: proc(container: rl.Rectangle, chunks: i64, count: uint) -> f
   return chunks_based
 }
 
-// render_analytics :: proc(state: ^State) {
-//
-//   // Nothing to report
-//   if len(state.session) == 0 {
-//     return
-//   }
-//
-//
-//   first_entry := state.session[0]
-//   last_entry := state.session[len(state.session)-1]
-//   total_minutes := time.duration_minutes(time.diff(first_entry.t, last_entry.t))
-//
-//   x_axis_width := get_axis_end_x() - get_axis_start_x()
-//
-//
-//   total_by_minute: [dynamic]i32
-//
-//   // Measure
-//   for current_minute in 0..=total_minutes {
-//     append(&total_by_minute, 0)
-//     for entry in state.session {
-//       diff_minutes := time.duration_minutes(time.diff(first_entry.t, entry.t))
-//
-//       if diff_minutes <= current_minute {
-//         total_by_minute[cast(i32)current_minute] += entry.reps
-//       }
-//     }
-//   }
-//
-//   max_total := cast(f32)total_by_minute[len(total_by_minute)-1]
-//   percentage_in_pixels := state.y_axis.height / 100
-//
-//   // Draw
-//   for current_minute in 0..=total_minutes {
-//     current_total := cast(f32)total_by_minute[cast(i32)current_minute]
-//     y_percentage := 100 * (current_total / max_total)
-//
-//     // ticks
-//     current_x := CONTAINER_PADDING + (x_axis_width / cast(f32)total_minutes) * cast(f32)current_minute
-//     start_y := get_axis_y()
-//     end_y := start_y - 20
-//
-//     rl.DrawLineEx(
-//       rl.Vector2 { current_x, start_y },
-//       rl.Vector2 { current_x, end_y },
-//       2,
-//       CGA_PALETTE[4])
-//
-//     minute_text := fmt.ctprintf("%v", current_minute)
-//     minute_text_position := rl.Vector2 {current_x, start_y + 20}
-//     text_size: f32 = 20
-//     rl.DrawTextEx(rl.GetFontDefault(), minute_text, minute_text_position, text_size, 1, CGA_PALETTE[4])
-//
-//
-//     circle_y : f32 = start_y - cast(f32)y_percentage * percentage_in_pixels
-//     rl.DrawCircleV(rl.Vector2 {current_x, circle_y }, 5, CGA_PALETTE[4])
-//
-//   }
-// }
-
 render_axis :: proc(container: rl.Rectangle, color: rl.Color) {
   axis_start := rl.Vector2 {
     container.x,
@@ -552,13 +492,7 @@ render_live_session :: proc(container: Rect, state: ^State) {
 }
 
 render_tracking_screen :: proc(container: Rect, state: ^State) {
-  // TODO: fix it!
-  if state.analytics {
-    //render_axis(tracking_section, CGA_PALETTE[4])
-    // render_analytics(state)
-  } else {
-    render_live_session(container, state)
-  }
+  render_live_session(container, state)
 }
 
 render :: proc(state: ^State) {
