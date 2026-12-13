@@ -241,7 +241,11 @@ render_total :: proc(container: Rect, state: ^State) {
     fade := 1.0 - (exercise_ratio * 0.2)
     color = rl.Fade(CGA_PALETTE[14], fade)
 
-    text = fmt.tprintf("%v: %v", ex.name, total)
+    if side, ok := ex.side.?; ok {
+      text = fmt.tprintf("%v - %v: %v", ex.name, side, total)
+    } else {
+      text = fmt.tprintf("%v: %v", ex.name, total)
+    }
     render_padded_text(row, state, text, font_scale, color, TEXT_PAD_X)
   }
 }
@@ -391,6 +395,7 @@ update :: proc(state: ^State) {
     if state.seconds_from_start >= total_seconds {
       state.done = true
       state.paused = true
+      fmt.printfln("%#v", state.active_session)
     }
   }
 
@@ -535,7 +540,7 @@ render :: proc(state: ^State) {
 
 main :: proc() {
   context.logger = log.create_console_logger()
-  cb_central_manager := init_whoop_reading()
+  // cb_central_manager := init_whoop_reading()
 
   rl.SetConfigFlags({
     .WINDOW_HIGHDPI,
@@ -633,11 +638,11 @@ main :: proc() {
   whoop_connected := false
 
   for !rl.WindowShouldClose() {
-    if whoop != nil && !whoop_connected {
-      fmt.println(">>> WHOOP DETECTED = ", whoop->name()->odinString())
-      cb_central_manager->connectPeripheral(whoop, nil)
-      whoop_connected = true
-    }
+    // if whoop != nil && !whoop_connected {
+    //   fmt.println(">>> WHOOP DETECTED = ", whoop->name()->odinString())
+    //   cb_central_manager->connectPeripheral(whoop, nil)
+    //   whoop_connected = true
+    // }
     rl.BeginDrawing()
     rl.ClearBackground(CGA_PALETTE[1])
     update(&state)

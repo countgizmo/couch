@@ -6,6 +6,7 @@ Exercise :: struct {
   id: i64,
   name: string,
   position: i64,
+  side: Maybe(string),
 }
 
 Workout :: struct {

@@ -150,6 +150,7 @@ CREATE TABLE IF NOT EXISTS workout_exercise (
     position    INTEGER NOT NULL,
     workout_id  INTEGER NOT NULL,
     exercise_id INTEGER NOT NULL,
+    side        TEXT CHECK (side IN ('left', 'right')),
     UNIQUE      (workout_id, position),
     FOREIGN KEY (workout_id)  REFERENCES workout(id)  ON DELETE CASCADE,
     FOREIGN KEY (exercise_id) REFERENCES exercise(id)
@@ -193,15 +194,30 @@ get_user_version :: proc(db: ^DB) -> (i64, bool) {
   return version, true
 }
 
-add_exercise_to_workout :: proc(db: ^DB, exercise_name: string, workout_name: string, position: int) -> bool {
+add_exercise_to_workout :: proc(db: ^DB, exercise_name: string, workout_name: string, position: int, side: Maybe(string) = nil) -> bool {
   stmt: ^Stmt
-  sql: cstring = `
+  sql: cstring
+
+  ex_side, side_passed := side.?
+
+  if !side_passed {
+    sql = `
       INSERT INTO workout_exercise (exercise_id, workout_id, position)
       VALUES (
         (SELECT id FROM exercise WHERE name = ?),
         (SELECT id FROM workout WHERE name = ?),
         ?
-  );`
+    );`
+  } else {
+    sql = `
+      INSERT INTO workout_exercise (exercise_id, workout_id, position, side)
+      VALUES (
+        (SELECT id FROM exercise WHERE name = ?),
+        (SELECT id FROM workout WHERE name = ?),
+        ?,
+        ?
+    );`
+  }
 
   result := sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
   defer sqlite3_finalize(stmt)
@@ -229,6 +245,14 @@ add_exercise_to_workout :: proc(db: ^DB, exercise_name: string, workout_name: st
     return false
   }
 
+  if side_passed {
+    result = sqlite3_bind_text(stmt, 4, raw_data(ex_side), i32(len(ex_side)), ~uintptr(0))
+    if result != .ok {
+      log.error("Failed to bind text", result, sqlite3_errmsg(db))
+      return false
+    }
+  }
+
   result = sqlite3_step(stmt)
 
   if result != .done {
@@ -253,7 +277,8 @@ seed_data :: proc(db: ^DB) {
       insert_exercise(db, name)
     }
 
-    add_exercise_to_workout(db, "KB Snatch", "KB Snatches", 1)
+    add_exercise_to_workout(db, "KB Snatch", "KB Snatches", 1, "left")
+    add_exercise_to_workout(db, "KB Snatch", "KB Snatches", 2, "right")
     add_exercise_to_workout(db, "KB Clean & Press", "KB Clean & Press + Front Squats", 1)
     add_exercise_to_workout(db, "KB Front Squat", "KB Clean & Press + Front Squats", 2)
 
@@ -331,7 +356,7 @@ get_all_exercise :: proc(state: ^State) -> bool {
 get_all_workouts :: proc(state: ^State) -> bool {
   stmt: ^Stmt
   sql: cstring = `
-    SELECT w.id, w.name, w.duration, we.position, e.id, e.name
+    SELECT w.id, w.name, w.duration, we.position, e.id, e.name, we.side
     FROM workout_exercise we
     JOIN workout w ON w.id = we.workout_id
     JOIN exercise e ON e.id = we.exercise_id
@@ -360,8 +385,17 @@ get_all_workouts :: proc(state: ^State) -> bool {
       exercise_position := sqlite3_column_int64(stmt, 3)
       exercise_id := sqlite3_column_int64(stmt, 4)
       exercise_name := sqlite3_column_text(stmt, 5)
+      exercise_side := sqlite3_column_text(stmt, 6)
 
-      exercise := Exercise { exercise_id, strings.clone(string(exercise_name)), exercise_position }
+      exercise := Exercise {
+        id= exercise_id,
+        name = strings.clone(string(exercise_name)),
+        position = exercise_position,
+      }
+
+      if exercise_side != "" {
+        exercise.side = strings.clone(string(exercise_side))
+      }
 
       if current_workout_id == 0 {
         current_workout = Workout{ id = workout_id, name = strings.clone(string(workout_name)), duration = workout_duration }
