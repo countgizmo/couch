@@ -327,12 +327,9 @@ render_modal_reps_input :: proc(container: Rect, state: ^State) {
 
   rl.DrawRectangleRec(shadow(modal), CGA_PALETTE[0])
   rl.DrawRectangleRec(modal, CGA_PALETTE[1])
-
   rl.DrawRectangleLinesEx(modal, 4, CGA_PALETTE[14])
 
   text := fmt.tprintf("%v", convert_to_number(state.keys_pressed))
-  font_size: f32 = 50
-
   render_text_in_middle(modal, state, text, FontScale.Big, CGA_PALETTE[14])
 }
 
@@ -352,6 +349,23 @@ render_exercise_row :: proc(row: Rect, state: ^State, exercise: Exercise) {
   render_padded_text(slot, state, exercise.name, font_scale, CGA_PALETTE[15], TEXT_PAD_X)
 
   render_cell_border_right(row_rest)
+}
+
+render_modal_paused :: proc(container: Rect, state: ^State) {
+  modal_width:f32 = 180
+  modal_height:f32 = 100
+  modal := rl.Rectangle {
+    x = cast(f32)(container.width/2) - (modal_width/2),
+    y = cast(f32)(container.height/2) - (modal_height/2),
+    width = modal_width,
+    height = modal_height,
+  }
+
+  rl.DrawRectangleRec(shadow(modal), CGA_PALETTE[0])
+  rl.DrawRectangleRec(modal, CGA_PALETTE[1])
+  rl.DrawRectangleLinesEx(modal, 4, CGA_PALETTE[14])
+
+  render_text_in_middle(modal, state, "PAUSED", FontScale.Big, CGA_PALETTE [3])
 }
 
 
@@ -543,4 +557,68 @@ render_sessions_list :: proc(container: Rect, state: ^State) {
   }
 }
 
+render_start_screen :: proc(container: rl.Rectangle, state: ^State) {
+  slot, rest := cut_ratio_bottom(container, 0.3)
+
+  if state.selected_workout_index > -1 {
+    hint_text := "Press SPACE to start"
+    render_text_in_middle(slot, state, hint_text, FontScale.Normal, CGA_PALETTE[14])
+  }
+
+  render_sessions_list(rest, state)
+}
+
+render_progress_bar :: proc(container: rl.Rectangle, state: ^State) {
+  total_seconds := minutes_to_seconds(state.active_session.workout.duration)
+  percentage_in_pixels := container.width / total_seconds
+
+  bar_width: f32
+
+  if state.done {
+    bar_width = container.width
+  } else {
+    bar_width = percentage_in_pixels * state.seconds_from_start
+  }
+
+  bar := rl.Rectangle {
+    x = container.x,
+    y = container.y,
+    width = bar_width,
+    height = container.height,
+  }
+
+  rl.DrawRectangleLinesEx(container, 5, CGA_PALETTE[14])
+  rl.DrawRectangleRec(bar, CGA_PALETTE[14])
+
+  if state.done {
+    render_text_in_middle(bar, state, "DONE", FontScale.Big, CGA_PALETTE[1])
+  }
+}
+
+render_live_session :: proc(container: Rect, state: ^State) {
+  slot, rest : Rect
+  slot, rest = cut_ratio_top(container, 0.2)
+  info_section_height := slot.height
+
+  info_slot := inset(slot, CONTAINER_PADDING, CONTAINER_PADDING)
+  total_slot, info_rest := cut_ratio_left(info_slot, 0.7)
+  render_total(total_slot, state)
+  render_heart_rate(info_rest, state)
+
+  slot, rest = cut_ratio_top(rest, 0.6)
+  tracking_section_height := slot.height
+
+  slot = inset(slot, CONTAINER_PADDING, CONTAINER_PADDING)
+  render_axis(slot, CGA_PALETTE[14])
+  slot = inset(slot, 5, 5)
+  render_session(slot, state)
+
+  slot, rest = cut_bottom(rest, container.height - info_section_height - tracking_section_height)
+  slot = inset(slot, CONTAINER_PADDING, CONTAINER_PADDING)
+  render_progress_bar(slot, state)
+}
+
+render_tracking_screen :: proc(container: Rect, state: ^State) {
+  render_live_session(container, state)
+}
 

@@ -45,6 +45,7 @@ Modal :: enum {
   None,
   RepsInput,
   WorkoutDetails,
+  Paused,
 }
 
 Menu :: struct {
@@ -83,7 +84,6 @@ State :: struct {
 
   // Controls
   keys_pressed: [dynamic]u8,
-  analytics: bool,
 
   // Animation
   hr_beat_animation: Animation,
@@ -311,7 +311,23 @@ calculate_total :: proc(session: ^Session,  exercise_idx: int) -> i32 {
   return total
 }
 
+handle_numbers :: proc(state: ^State, key: rl.KeyboardKey) {
+  if state.paused do return;
+  state.current_modal = .RepsInput
+  append(&state.keys_pressed, cast(u8)key)
+}
+
+handle_backspace :: proc(state: ^State) {
+  if state.paused do return;
+
+  if len(state.keys_pressed) > 0 {
+    pop(&state.keys_pressed)
+  }
+}
+
 handle_enter :: proc(state: ^State) {
+  if state.paused do return;
+
   state.current_modal = .None
   reps_num := convert_to_number(state.keys_pressed)
   selected_entry := state.selected_active_session_entry
@@ -362,6 +378,12 @@ handle_enter :: proc(state: ^State) {
 }
 
 handle_escape :: proc(state: ^State) {
+  if state.paused do return;
+
+  if state.selected_active_session_entry > -1 {
+    state.selected_active_session_entry = -1
+  }
+
   if state.current_modal != .None {
     state.current_modal = .None
   }
@@ -372,6 +394,12 @@ handle_escape :: proc(state: ^State) {
 handle_space :: proc(state: ^State) {
   if state.started {
     state.paused = !state.paused
+
+    if state.paused {
+      state.current_modal = .Paused
+    } else {
+      state.current_modal = .None
+    }
   }
 
   if !state.started && state.current_screen == .Start && state.selected_workout_index > -1 {
@@ -404,19 +432,15 @@ update :: proc(state: ^State) {
   }
 
 
+
   // Keyboard
 
   key := rl.GetKeyPressed()
   #partial switch key {
-  case .A:
-    state.analytics = !state.analytics
   case .ZERO..=.NINE:
-    state.current_modal = .RepsInput
-    append(&state.keys_pressed, cast(u8)key)
+    handle_numbers(state, key)
   case .BACKSPACE:
-    if len(state.keys_pressed) > 0 {
-      pop(&state.keys_pressed)
-    }
+    handle_backspace(state)
   case .ENTER:
     handle_enter(state)
   case .ESCAPE:
@@ -424,6 +448,8 @@ update :: proc(state: ^State) {
   case .SPACE:
     handle_space(state)
   }
+
+  if state.paused do return;
 
   // Animation
   if state.hr_beat_animation.running {
@@ -438,71 +464,6 @@ update :: proc(state: ^State) {
       }
     }
   }
-}
-
-render_start_screen :: proc(container: rl.Rectangle, state: ^State) {
-  slot, rest := cut_ratio_bottom(container, 0.3)
-
-  if state.selected_workout_index > -1 {
-    hint_text := "Press SPACE to start"
-    render_text_in_middle(slot, state, hint_text, FontScale.Normal, CGA_PALETTE[14])
-  }
-
-  render_sessions_list(rest, state)
-}
-
-render_progress_bar :: proc(container: rl.Rectangle, state: ^State) {
-  total_seconds := minutes_to_seconds(state.active_session.workout.duration)
-  percentage_in_pixels := container.width / total_seconds
-
-  bar_width: f32
-
-  if state.done {
-    bar_width = container.width
-  } else {
-    bar_width = percentage_in_pixels * state.seconds_from_start
-  }
-
-  bar := rl.Rectangle {
-    x = container.x,
-    y = container.y,
-    width = bar_width,
-    height = container.height,
-  }
-
-  rl.DrawRectangleLinesEx(container, 5, CGA_PALETTE[14])
-  rl.DrawRectangleRec(bar, CGA_PALETTE[14])
-
-  if state.done {
-    render_text_in_middle(bar, state, "DONE", FontScale.Big, CGA_PALETTE[1])
-  }
-}
-
-render_live_session :: proc(container: Rect, state: ^State) {
-  slot, rest : Rect
-  slot, rest = cut_ratio_top(container, 0.2)
-  info_section_height := slot.height
-
-  info_slot := inset(slot, CONTAINER_PADDING, CONTAINER_PADDING)
-  total_slot, info_rest := cut_ratio_left(info_slot, 0.7)
-  render_total(total_slot, state)
-  render_heart_rate(info_rest, state)
-
-  slot, rest = cut_ratio_top(rest, 0.6)
-  tracking_section_height := slot.height
-
-  slot = inset(slot, CONTAINER_PADDING, CONTAINER_PADDING)
-  render_axis(slot, CGA_PALETTE[14])
-  slot = inset(slot, 5, 5)
-  render_session(slot, state)
-
-  slot, rest = cut_bottom(rest, container.height - info_section_height - tracking_section_height)
-  slot = inset(slot, CONTAINER_PADDING, CONTAINER_PADDING)
-  render_progress_bar(slot, state)
-}
-
-render_tracking_screen :: proc(container: Rect, state: ^State) {
-  render_live_session(container, state)
 }
 
 render :: proc(state: ^State) {
@@ -535,6 +496,8 @@ render :: proc(state: ^State) {
     render_modal_reps_input(screen, state)
   case .WorkoutDetails:
     render_modal_ex_list(screen, state)
+  case .Paused:
+    render_modal_paused(screen, state)
   }
 }
 
@@ -585,7 +548,6 @@ main :: proc() {
   // Make basic state
   state := State {
     current_screen = .Start,
-    analytics = false,
     started = false,
     paused = false,
     font = font,
