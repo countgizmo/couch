@@ -432,7 +432,6 @@ update :: proc(state: ^State) {
   }
 
 
-
   // Keyboard
 
   key := rl.GetKeyPressed()

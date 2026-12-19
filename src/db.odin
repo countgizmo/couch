@@ -138,6 +138,7 @@ insert_workout :: proc(db: ^DB, name: string, duration: i64) -> bool {
   return true
 }
 
+
 create_workouts_table :: proc(db: ^DB) -> bool {
   sql: cstring = "CREATE TABLE IF NOT EXISTS workout (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, duration INTEGER NOT NULL)"
   return create_table(db, sql)
@@ -152,10 +153,40 @@ CREATE TABLE IF NOT EXISTS workout_exercise (
     exercise_id INTEGER NOT NULL,
     side        TEXT CHECK (side IN ('left', 'right')),
     UNIQUE      (workout_id, position),
-    FOREIGN KEY (workout_id)  REFERENCES workout(id)  ON DELETE CASCADE,
+    FOREIGN KEY (workout_id) REFERENCES workout(id)  ON DELETE CASCADE,
     FOREIGN KEY (exercise_id) REFERENCES exercise(id)
 );`
   return create_table(db, sql)
+}
+
+create_sessions_tables :: proc(db: ^DB) -> bool {
+  sql: cstring = `
+  CREATE TABLE IF NOT EXISTS session (
+    id          INTEGER PRIMARY KEY,
+    workout_id  INTEGER NOT NULL,
+    started_at  INTEGER NOT NULL,
+    FOREIGN KEY (workout_id) REFERENCES workout(id)
+  );`
+
+  result := create_table(db, sql)
+
+  if !result do return result
+
+  sql = `
+  CREATE TABLE IF NOT EXISTS exercise_set (
+    id           INTEGER PRIMARY KEY,
+    session_id   INTEGER NOT NULL,
+    exercise_id  INTEGER NOT NULL,
+    reps         INTEGER NOT NULL,
+    performed_at INTEGER NOT NULL,
+    side         TEXT CHECK (side IN ('left', 'right')),
+    FOREIGN KEY  (session_id) REFERENCES session(id) ON DELETE CASCADE,
+    FOREIGN KEY  (exercise_id) REFERENCES exercise(id)
+  );`
+
+  result = create_table(db, sql)
+
+  return result
 }
 
 setup_db :: proc(db: ^DB) {
@@ -313,6 +344,12 @@ init_db :: proc(db: ^DB) {
   result = create_workout_exercise_table(db)
   if !result {
     log.error("Couldn't create workout_exercise table")
+    return
+  }
+
+  result = create_sessions_tables(db)
+  if !result {
+    log.error("Couldn't create sessions tables")
     return
   }
 
